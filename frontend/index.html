@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CryptoMind AI — Live Intelligence Dashboard</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #050a0f;
+    --bg2: #080e16;
+    --surface: #0c1520;
+    --surface2: #0f1c2b;
+    --border: #1a2d42;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #7fff6e;
+    --accent4: #ffd700;
+    --red: #ff3b5c;
+    --green: #00ff87;
+    --text: #e8f4f8;
+    --muted: #4a7a9b;
+    --glow: 0 0 20px rgba(0,229,255,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.025) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 18px 0;
+    position: sticky; top: 0;
+    background: rgba(5,10,15,0.96);
+    backdrop-filter: blur(20px);
+    z-index: 100;
+  }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+  .logo { display: flex; align-items: center; gap: 12px; }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; box-shadow: var(--glow);
+  }
+  .logo-text { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 2px; background: linear-gradient(90deg, var(--accent), #fff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .logo-sub { font-size: 10px; color: var(--muted); letter-spacing: 3px; text-transform: uppercase; }
+
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .server-status { display: flex; align-items: center; gap: 8px; font-size: 11px; font-family: 'Space Mono', monospace; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .status-dot.online { background: var(--green); animation: pulse 2s infinite; box-shadow: 0 0 8px var(--green); }
+  .status-dot.offline { background: var(--red); }
+
+  .fg-badge { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 14px; font-size: 11px; font-family: 'Space Mono', monospace; }
+  .fg-badge span { color: var(--accent4); font-weight: 700; }
+
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* TICKER BAR */
+  .ticker-bar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    height: 36px;
+    display: flex;
+    align-items: center;
+  }
+  .ticker-track {
+    display: flex;
+    gap: 40px;
+    animation: ticker 30s linear infinite;
+    white-space: nowrap;
+    padding: 0 20px;
+  }
+  @keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .ticker-item { font-family: 'Space Mono', monospace; font-size: 11px; display: flex; align-items: center; gap: 8px; }
+  .ticker-item .t-name { color: var(--muted); }
+  .ticker-item .t-price { color: var(--text); }
+  .ticker-item .t-change.up { color: var(--green); }
+  .ticker-item .t-change.dn { color: var(--red); }
+
+  /* TABS */
+  .tabs { display: flex; gap: 4px; padding: 24px 0 0; }
+  .tab {
+    padding: 10px 22px; border-radius: 8px 8px 0 0;
+    border: 1px solid var(--border); border-bottom: none;
+    background: var(--surface); color: var(--muted);
+    cursor: pointer; font-size: 13px; font-weight: 500;
+    transition: all 0.2s; font-family: 'DM Sans', sans-serif;
+  }
+  .tab:hover { color: var(--text); background: var(--surface2); }
+  .tab.active { color: var(--accent); background: var(--surface2); border-color: var(--accent); box-shadow: 0 -2px 10px rgba(0,229,255,0.2); }
+
+  /* PANEL */
+  .panel { display: none; background: var(--surface2); border: 1px solid var(--border); border-radius: 0 12px 12px 12px; padding: 32px; margin-bottom: 40px; }
+  .panel.active { display: block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* COIN GRID */
+  .coin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-bottom: 24px; }
+  .coin-btn {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 8px; cursor: pointer; text-align: center;
+    transition: all 0.2s; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .coin-btn:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .coin-btn.selected { border-color: var(--accent); background: rgba(0,229,255,0.08); box-shadow: 0 0 12px rgba(0,229,255,0.15); }
+  .coin-emoji { font-size: 20px; }
+  .coin-name { font-size: 10px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .coin-live-price { font-size: 10px; font-family: 'Space Mono', monospace; color: var(--text); }
+  .coin-btn.selected .coin-name { color: var(--accent); }
+
+  /* PRICE ROW */
+  .price-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+  .price-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; position: relative; overflow: hidden; }
+  .price-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .price-card.c1::before { background: linear-gradient(90deg, var(--accent), transparent); }
+  .price-card.c2::before { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .price-card.c3::before { background: linear-gradient(90deg, var(--accent4), transparent); }
+  .price-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; font-family: 'Space Mono', monospace; }
+  .price-value { font-family: 'Space Mono', monospace; font-size: 26px; font-weight: 700; }
+  .price-sub { font-size: 11px; color: var(--muted); margin-top: 4px; font-family: 'Space Mono', monospace; }
+  .up { color: var(--green); } .dn { color: var(--red); }
+
+  /* CHART */
+  .chart-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+  .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+  .chart-title { font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; font-family: 'Space Mono', monospace; }
+  .chart-days { display: flex; gap: 6px; }
+  .day-btn { background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 11px; padding: 4px 10px; cursor: pointer; font-family: 'Space Mono', monospace; transition: all 0.2s; }
+  .day-btn:hover, .day-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.05); }
+
+  /* INDICATORS */
+  .indicators { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 20px; }
+  .ind { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 12px; }
+  .ind-label { font-size: 9px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px; font-family: 'Space Mono', monospace; }
+  .ind-value { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; }
+  .ind-sub { font-size: 9px; color: var(--muted); margin-top: 2px; }
+
+  /* SIGNAL */
+  .signal-big { text-align: center; padding: 36px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; margin-bottom: 20px; position: relative; overflow: hidden; }
+  .signal-glow { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+  .signal-glow.buy { background: radial-gradient(ellipse at center, rgba(0,255,135,0.12), transparent 70%); }
+  .signal-glow.sell { background: radial-gradient(ellipse at center, rgba(255,59,92,0.12), transparent 70%); }
+  .signal-glow.hold { background: radial-gradient(ellipse at center, rgba(255,215,0,0.12), transparent 70%); }
+  .signal-icon { font-size: 60px; margin-bottom: 12px; display: block; }
+  .signal-word { font-family: 'Bebas Neue', sans-serif; font-size: 80px; letter-spacing: 8px; line-height: 1; }
+  .signal-word.buy  { color: var(--green); text-shadow: 0 0 40px rgba(0,255,135,0.5); }
+  .signal-word.sell { color: var(--red);   text-shadow: 0 0 40px rgba(255,59,92,0.5); }
+  .signal-word.hold { color: var(--accent4); text-shadow: 0 0 40px rgba(255,215,0,0.5); }
+  .signal-word.wait { color: var(--muted); font-size: 36px; letter-spacing: 4px; }
+  .signal-meta { display: flex; justify-content: center; gap: 32px; margin-top: 16px; flex-wrap: wrap; }
+  .signal-meta-item .sm-label { font-size: 10px; color: var(--muted); letter-spacing: 2px; font-family: 'Space Mono', monospace; }
+  .signal-meta-item .sm-value { font-family: 'Space Mono', monospace; font-size: 15px; font-weight: 700; margin-top: 4px; }
+
+  /* INDICATORS GRID (2 cols for details) */
+  .ind-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px; }
+  .ind-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px; display: flex; justify-content: space-between; align-items: center; }
+  .ic-name { font-size: 11px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; font-family: 'Space Mono', monospace; }
+  .ic-val { font-family: 'Space Mono', monospace; font-size: 14px; font-weight: 700; }
+  .ic-bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 6px; }
+  .ic-bar-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.5s; }
+
+  /* NEWS */
+  .news-tools { display: flex; gap: 12px; margin-bottom: 20px; align-items: flex-start; }
+  textarea { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; color: var(--text); padding: 14px; font-family: 'DM Sans', sans-serif; font-size: 14px; resize: none; height: 100px; outline: none; transition: border-color 0.2s; line-height: 1.6; }
+  textarea:focus { border-color: var(--accent); }
+  textarea::placeholder { color: var(--muted); }
+  .news-feed { display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
+  .news-article { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: all 0.2s; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; }
+  .news-article:hover { border-color: var(--accent); background: rgba(0,229,255,0.04); }
+  .news-article.selected { border-color: var(--accent2); background: rgba(255,107,53,0.06); }
+  .na-title { font-size: 13px; font-weight: 500; line-height: 1.5; }
+  .na-meta { font-size: 10px; color: var(--muted); margin-top: 4px; font-family: 'Space Mono', monospace; }
+  .na-src { font-size: 10px; color: var(--accent); white-space: nowrap; text-align: right; }
+
+  /* IMPACT */
+  .impact-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px; }
+  .meter-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; grid-column: span 3; }
+  .meter-track { height: 14px; background: var(--bg); border-radius: 7px; margin: 14px 0 8px; overflow: hidden; border: 1px solid var(--border); }
+  .meter-fill { height: 100%; border-radius: 7px; transition: width 1s ease; width: 50%; background: var(--border); }
+  .meter-fill.bull { background: linear-gradient(90deg, #00cc6a, var(--green)); }
+  .meter-fill.bear { background: linear-gradient(90deg, #cc0030, var(--red)); }
+  .meter-fill.neut { background: linear-gradient(90deg, #cc9900, var(--accent4)); }
+  .meter-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; }
+
+  /* AI BOX */
+  .ai-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 22px; margin-top: 20px; position: relative; }
+  .ai-box::before { content: 'AI ANALYSIS'; position: absolute; top: -10px; left: 16px; background: var(--surface2); color: var(--accent); font-size: 9px; letter-spacing: 3px; padding: 2px 10px; font-family: 'Space Mono', monospace; border: 1px solid var(--border); border-radius: 4px; }
+  .ai-response { color: var(--text); line-height: 1.8; font-size: 13px; }
+  .ai-response.loading { color: var(--muted); }
+  .typing::after { content: '▌'; animation: blink 0.7s infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* BUTTONS */
+  .btn { background: linear-gradient(135deg, var(--accent), #0099cc); border: none; border-radius: 10px; color: #000; font-weight: 700; font-size: 12px; letter-spacing: 1px; padding: 13px 24px; cursor: pointer; text-transform: uppercase; transition: all 0.2s; font-family: 'DM Sans', sans-serif; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,229,255,0.35); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn.full { width: 100%; }
+  .btn.outline { background: none; border: 1px solid var(--border); color: var(--text); }
+  .btn.outline:hover { border-color: var(--accent); color: var(--accent); box-shadow: none; }
+
+  .section-title { font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: 3px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; color: var(--text); }
+  .section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .quick-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+  .chip { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 6px 14px; font-size: 11px; cursor: pointer; transition: all 0.2s; color: var(--muted); }
+  .chip:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .disclaimer { text-align: center; font-size: 10px; color: var(--muted); padding: 16px 0; border-top: 1px solid var(--border); margin-top: 16px; font-family: 'Space Mono', monospace; letter-spacing: 1px; }
+
+  .error-msg { color: var(--red); font-size: 12px; font-family: 'Space Mono', monospace; padding: 10px; background: rgba(255,59,92,0.08); border: 1px solid rgba(255,59,92,0.2); border-radius: 8px; margin-top: 10px; }
+
+  ::-webkit-scrollbar { width: 5px; } ::-webkit-scrollbar-track { background: var(--bg); } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 900px) {
+    .price-row { grid-template-columns: 1fr 1fr; }
+    .indicators { grid-template-columns: repeat(3, 1fr); }
+    .impact-row { grid-template-columns: 1fr 1fr; }
+    .meter-wrap { grid-column: span 2; }
+  }
+  @media (max-width: 600px) {
+    .price-row { grid-template-columns: 1fr; }
+    .indicators { grid-template-columns: repeat(2, 1fr); }
+    .signal-word { font-size: 56px; }
+    .ind-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">🧠</div>
+        <div>
+          <div class="logo-text">CryptoMind AI</div>
+          <div class="logo-sub">Live Intelligence Dashboard</div>
+        </div>
+      </div>
+      <div class="header-right">
+        <div class="server-status">
+          <div class="status-dot" id="server-dot"></div>
+          <span id="server-label" style="color:var(--muted)">CHECKING...</span>
+        </div>
+        <div class="fg-badge">F&G: <span id="fg-val">—</span></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- LIVE TICKER -->
+<div class="ticker-bar">
+  <div class="ticker-track" id="ticker"></div>
+</div>
+
+<div class="container">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('predict',this)">📈 Price Prediction</button>
+    <button class="tab" onclick="switchTab('signal',this)">⚡ Trading Signals</button>
+    <button class="tab" onclick="switchTab('news',this)">📰 News Impact</button>
+  </div>
+
+  <!-- ═══ PREDICTION PANEL ═══════════════════════════════════════════════════ -->
+  <div class="panel active" id="panel-predict">
+    <div class="section-title">Select Coin</div>
+    <div class="coin-grid" id="pred-coins"></div>
+
+    <div class="price-row">
+      <div class="price-card c1">
+        <div class="price-label">Current Price</div>
+        <div class="price-value" id="p-current">—</div>
+        <div class="price-sub" id="p-change">Loading live data...</div>
+      </div>
+      <div class="price-card c2">
+        <div class="price-label">LSTM Prediction (Tomorrow)</div>
+        <div class="price-value" id="p-predicted">—</div>
+        <div class="price-sub" id="p-range">95% confidence interval</div>
+      </div>
+      <div class="price-card c3">
+        <div class="price-label">Trend / Confidence</div>
+        <div class="price-value" id="p-trend">—</div>
+        <div class="price-sub" id="p-conf">—</div>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <div class="chart-header">
+        <span class="chart-title" id="chart-label">30-Day History + AI Projection</span>
+        <div class="chart-days">
+          <button class="day-btn" onclick="loadChart(7)">7D</button>
+          <button class="day-btn active" onclick="loadChart(30)">30D</button>
+          <button class="day-btn" onclick="loadChart(60)">60D</button>
+        </div>
+      </div>
+      <canvas id="priceChart" height="180"></canvas>
+    </div>
+
+    <button class="btn full" id="predict-btn" onclick="runPrediction()">🔮 Run LSTM Prediction</button>
+    <div id="predict-error" class="error-msg" style="display:none"></div>
+    <div class="ai-box" id="ai-predict-box" style="display:none">
+      <div class="ai-response" id="ai-predict-text"></div>
+    </div>
+  </div>
+
+  <!-- ═══ SIGNAL PANEL ══════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-signal">
+    <div class="section-title">Select Coin</div>
+    <div class="coin-grid" id="sig-coins"></div>
+
+    <div class="indicators">
+      <div class="ind"><div class="ind-label">RSI (14)</div><div class="ind-value" id="s-rsi" style="color:var(--accent)">—</div><div class="ind-sub" id="s-rsi-lbl"></div></div>
+      <div class="ind"><div class="ind-label">MACD Hist</div><div class="ind-value" id="s-macd" style="color:var(--accent2)">—</div><div class="ind-sub" id="s-macd-lbl"></div></div>
+      <div class="ind"><div class="ind-label">BB %</div><div class="ind-value" id="s-bb" style="color:var(--accent4)">—</div><div class="ind-sub" id="s-bb-lbl"></div></div>
+      <div class="ind"><div class="ind-label">Stoch %K</div><div class="ind-value" id="s-stoch" style="color:var(--accent3)">—</div><div class="ind-sub" id="s-stoch-lbl"></div></div>
+      <div class="ind"><div class="ind-label">Vol Ratio</div><div class="ind-value" id="s-vol" style="color:var(--muted)">—</div><div class="ind-sub">vs 10d avg</div></div>
+    </div>
+
+    <div class="signal-big" id="signal-display">
+      <div class="signal-glow" id="signal-glow"></div>
+      <span class="signal-icon">🤖</span>
+      <div class="signal-word wait">AWAITING DATA</div>
+      <div class="signal-meta" style="margin-top:8px;"><span style="color:var(--muted);font-size:12px;font-family:'Space Mono',monospace">Click button to generate ML signal</span></div>
+    </div>
+
+    <div class="ind-grid" id="ind-detail-grid"></div>
+
+    <button class="btn full" id="signal-btn" onclick="runSignal()">⚡ Generate ML Signal</button>
+    <div id="signal-error" class="error-msg" style="display:none"></div>
+    <div class="ai-box" id="ai-signal-box" style="display:none">
+      <div class="ai-response" id="ai-signal-text"></div>
+    </div>
+  </div>
+
+  <!-- ═══ NEWS PANEL ════════════════════════════════════════════════════════ -->
+  <div class="panel" id="panel-news">
+    <div class="section-title">Live Crypto News</div>
+    <div style="display:flex;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+      <div class="coin-grid" style="flex:none;display:flex;gap:8px;flex-wrap:wrap;margin-bottom:0">
+        <!-- small coin chips for news filter -->
+        <button class="chip" onclick="loadNews('BTC')">₿ BTC</button>
+        <button class="chip" onclick="loadNews('ETH')">Ξ ETH</button>
+        <button class="chip" onclick="loadNews('SOL')">◎ SOL</button>
+        <button class="chip" onclick="loadNews('XRP')">💧 XRP</button>
+        <button class="chip" onclick="loadNews('DOGE')">🐶 DOGE</button>
+      </div>
+    </div>
+    <div class="news-feed" id="news-feed"><div style="color:var(--muted);font-size:13px;padding:20px 0">Click a coin above to load live news...</div></div>
+
+    <div class="section-title">Analyze Any Headline</div>
+    <div class="news-tools">
+      <textarea id="news-input" placeholder="Paste any crypto news headline or article here, or click a news card above to auto-fill..."></textarea>
+    </div>
+    <div class="quick-chips">
+      <span style="font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;align-self:center">QUICK:</span>
+      <div class="chip" onclick="setHeadline('SEC approves first spot Bitcoin ETF, opening floodgates for institutional investment')">SEC approves BTC ETF</div>
+      <div class="chip" onclick="setHeadline('Major crypto exchange suffers $200M hack, halts all withdrawals')">Exchange hack $200M</div>
+      <div class="chip" onclick="setHeadline('Federal Reserve raises interest rates by 50bps, risk assets fall')">Fed rate hike</div>
+      <div class="chip" onclick="setHeadline('Elon Musk tweets support for Dogecoin, hints at Tesla payments again')">Elon tweets DOGE</div>
+      <div class="chip" onclick="setHeadline('China bans all cryptocurrency trading and mining operations nationwide')">China bans crypto</div>
+    </div>
+
+    <div id="impact-section" style="display:none">
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px">
+        <div class="price-card c1"><div class="price-label">Sentiment</div><div class="price-value" id="imp-sent">—</div></div>
+        <div class="price-card c2"><div class="price-label">Confidence</div><div class="price-value" id="imp-conf">—</div></div>
+        <div class="price-card c3"><div class="price-label">Est. Impact</div><div class="price-value" id="imp-pct">—</div></div>
+      </div>
+      <div class="meter-wrap" style="margin-bottom:14px">
+        <div class="chart-title">PRICE IMPACT METER</div>
+        <div class="meter-track"><div class="meter-fill neut" id="meter-fill"></div></div>
+        <div class="meter-labels"><span>STRONG BEARISH</span><span>NEUTRAL</span><span>STRONG BULLISH</span></div>
+      </div>
+    </div>
+
+    <button class="btn full" id="news-btn" onclick="runNewsImpact()">📰 Analyze News Impact</button>
+    <div id="news-error" class="error-msg" style="display:none"></div>
+    <div class="ai-box" id="ai-news-box" style="display:none">
+      <div class="ai-response" id="ai-news-text"></div>
+    </div>
+  </div>
+
+  <div class="disclaimer">⚠️ FOR EDUCATIONAL PURPOSES ONLY — NOT FINANCIAL ADVICE — CRYPTO IS HIGH RISK</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+//  CONFIG
+// ═══════════════════════════════════════════════════════════════════════════════
+// ⬇️  STEP: Paste your Render backend URL here before deploying to Vercel
+//const API = "https://YOUR-APP-NAME.onrender.com/api";  // 👈 replace with your Render URL
+ const API = "http://localhost:5000/api";  // ← uncomment this for local development
+// Groq key is stored safely on the backend (Render env var) — never in frontend code
+
+const COINS = [
+  { symbol:"BTC",  name:"Bitcoin",   icon:"₿",  id:"bitcoin" },
+  { symbol:"ETH",  name:"Ethereum",  icon:"Ξ",  id:"ethereum" },
+  { symbol:"SOL",  name:"Solana",    icon:"◎",  id:"solana" },
+  { symbol:"BNB",  name:"BNB",       icon:"🔶", id:"binancecoin" },
+  { symbol:"XRP",  name:"XRP",       icon:"💧", id:"ripple" },
+  { symbol:"ADA",  name:"Cardano",   icon:"🌿", id:"cardano" },
+  { symbol:"DOGE", name:"Dogecoin",  icon:"🐶", id:"dogecoin" },
+  { symbol:"AVAX", name:"Avalanche", icon:"🔺", id:"avalanche-2" },
+];
+
+let selectedPredCoin = "BTC";
+let selectedSigCoin  = "BTC";
+let priceChart = null;
+let chartDays  = 30;
+let liveData   = {};
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════════════════════════
+async function init() {
+  buildCoinGrids();
+  await checkServer();
+  await loadFearGreed();
+  await loadLivePrices();
+  await loadChart(30);
+  setInterval(loadLivePrices, 60000); // refresh every minute
+}
+
+function buildCoinGrids() {
+  ["pred-coins","sig-coins"].forEach(id => {
+    const el = document.getElementById(id);
+    COINS.forEach((c,i) => {
+      const div = document.createElement("div");
+      div.className = "coin-btn" + (i===0?" selected":"");
+      div.id = id + "-" + c.symbol;
+      div.innerHTML = `<span class="coin-emoji">${c.icon}</span><span class="coin-name">${c.symbol}</span><span class="coin-live-price" id="${id}-price-${c.symbol}">—</span>`;
+      div.onclick = () => selectCoin(id, c.symbol, div);
+      el.appendChild(div);
+    });
+  });
+}
+
+function selectCoin(gridId, symbol, el) {
+  document.querySelectorAll(`#${gridId} .coin-btn`).forEach(b=>b.classList.remove("selected"));
+  el.classList.add("selected");
+  if (gridId==="pred-coins") { selectedPredCoin=symbol; loadChart(chartDays); updatePriceCards(symbol); }
+  else { selectedSigCoin=symbol; resetSignal(); }
+}
+
+function switchTab(tab, btn) {
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("panel-"+tab).classList.add("active");
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  SERVER CHECK
+// ═══════════════════════════════════════════════════════════════════════════════
+async function checkServer() {
+  try {
+    const r = await fetch(`${API}/health`, {signal: AbortSignal.timeout(3000)});
+    if (r.ok) {
+      document.getElementById("server-dot").className = "status-dot online";
+      document.getElementById("server-label").textContent = "BACKEND ONLINE";
+      document.getElementById("server-label").style.color = "var(--green)";
+      return true;
+    }
+  } catch(e) {}
+  document.getElementById("server-dot").className = "status-dot offline";
+  document.getElementById("server-label").textContent = "BACKEND OFFLINE";
+  document.getElementById("server-label").style.color = "var(--red)";
+  return false;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  FEAR & GREED
+// ═══════════════════════════════════════════════════════════════════════════════
+async function loadFearGreed() {
+  try {
+    const r = await fetch(`${API}/feargreed`);
+    const d = await r.json();
+    const el = document.getElementById("fg-val");
+    el.textContent = d.value + " " + d.label;
+    el.style.color = d.value > 60 ? "var(--green)" : d.value < 30 ? "var(--red)" : "var(--accent4)";
+  } catch(e) {}
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  LIVE PRICES (ticker + coin grid)
+// ═══════════════════════════════════════════════════════════════════════════════
+async function loadLivePrices() {
+  // ONE single API call fetches all 8 coin prices at once (no rate limit issues)
+  try {
+    const r = await fetch(`${API}/prices`);
+    if (!r.ok) throw new Error("prices endpoint failed");
+    const all = await r.json();
+    for (const [symbol, d] of Object.entries(all)) {
+      liveData[symbol] = d;
+      updateCoinTile(symbol, d);
+    }
+    buildTicker();
+    updatePriceCards(selectedPredCoin);
+  } catch(e) {
+    console.warn("Could not load prices:", e.message);
+  }
+}
+
+function updateCoinTile(symbol, d) {
+  ["pred-coins","sig-coins"].forEach(gid => {
+    const el = document.getElementById(`${gid}-price-${symbol}`);
+    if (el) {
+      el.textContent = "$"+fmtPrice(d.price_usd);
+      el.style.color = d.change_24h >= 0 ? "var(--green)" : "var(--red)";
+    }
+  });
+}
+
+function buildTicker() {
+  const items = COINS.map(c => {
+    const d = liveData[c.symbol];
+    if (!d) return "";
+    const ch = d.change_24h;
+    return `<div class="ticker-item"><span class="t-name">${c.symbol}</span><span class="t-price">$${fmtPrice(d.price_usd)}</span><span class="t-change ${ch>=0?'up':'dn'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(2)}%</span></div>`;
+  }).join("");
+  document.getElementById("ticker").innerHTML = items + items; // duplicate for seamless loop
+}
+
+function updatePriceCards(symbol) {
+  const d = liveData[symbol];
+  if (!d) return;
+  const ch = d.change_24h;
+  document.getElementById("p-current").textContent = "$"+fmtPrice(d.price_usd);
+  document.getElementById("p-change").innerHTML = `<span class="${ch>=0?'up':'dn'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(2)}% (24h)</span> &nbsp; Vol: $${fmtLarge(d.volume_24h)}`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  CHART
+// ═══════════════════════════════════════════════════════════════════════════════
+async function loadChart(days) {
+  chartDays = days;
+  document.querySelectorAll(".day-btn").forEach(b => {
+    b.classList.toggle("active", b.textContent.trim() === days+"D");
+  });
+  document.getElementById("chart-label").textContent = `${days}-Day History`;
+
+  try {
+    const r = await fetch(`${API}/history/${selectedPredCoin}?days=${days}`);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    drawChart(d.prices, days);
+  } catch(e) {
+    // Draw empty chart placeholder
+    drawChartEmpty();
+  }
+}
+
+function drawChart(priceData, days) {
+  const labels = priceData.map(p => {
+    const dt = new Date(p[0]);
+    return dt.toLocaleDateString("en-US", {month:"short", day:"numeric"});
+  });
+  const prices = priceData.map(p => p[1]);
+
+  const ctx = document.getElementById("priceChart").getContext("2d");
+  if (priceChart) priceChart.destroy();
+
+  const grad = ctx.createLinearGradient(0,0,0,300);
+  grad.addColorStop(0,"rgba(0,229,255,0.25)");
+  grad.addColorStop(1,"rgba(0,229,255,0)");
+
+  priceChart = new Chart(ctx, {
+    type:"line",
+    data:{
+      labels,
+      datasets:[{
+        label:`${selectedPredCoin} Price`,
+        data:prices,
+        borderColor:"#00e5ff", backgroundColor:grad,
+        borderWidth:2, pointRadius:2, pointHoverRadius:5,
+        tension:0.3, fill:true
+      }]
+    },
+    options:{
+      responsive:true,
+      interaction:{mode:"index",intersect:false},
+      plugins:{
+        legend:{labels:{color:"#4a7a9b",font:{family:"Space Mono",size:11}}},
+        tooltip:{backgroundColor:"#0c1520",borderColor:"#1a2d42",borderWidth:1,titleColor:"#00e5ff",bodyColor:"#e8f4f8",callbacks:{label:ctx=>`$${fmtPrice(ctx.raw)}`}}
+      },
+      scales:{
+        x:{grid:{color:"rgba(26,45,66,0.6)"},ticks:{color:"#4a7a9b",font:{family:"Space Mono",size:9},maxTicksLimit:8}},
+        y:{grid:{color:"rgba(26,45,66,0.6)"},ticks:{color:"#4a7a9b",font:{family:"Space Mono",size:9},callback:v=>"$"+fmtPrice(v)}}
+      }
+    }
+  });
+}
+
+function drawChartEmpty() {
+  const ctx = document.getElementById("priceChart").getContext("2d");
+  if (priceChart) priceChart.destroy();
+  ctx.fillStyle = "#1a2d42";
+  ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  ctx.fillStyle = "#4a7a9b";
+  ctx.font = "14px Space Mono";
+  ctx.textAlign = "center";
+  ctx.fillText("Start backend server to see live chart", ctx.canvas.width/2, ctx.canvas.height/2);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  PREDICTION
+// ═══════════════════════════════════════════════════════════════════════════════
+async function runPrediction() {
+  const btn = document.getElementById("predict-btn");
+  const err = document.getElementById("predict-error");
+  err.style.display = "none";
+  btn.disabled = true; btn.textContent = "⏳ Running LSTM...";
+
+  try {
+    const r = await fetch(`${API}/predict`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({symbol: selectedPredCoin, days_ahead: 1})
+    });
+    if (!r.ok) throw new Error("Backend error: " + r.status);
+    const d = await r.json();
+
+    const isUp = d.trend === "UP";
+    document.getElementById("p-predicted").textContent = "$"+fmtPrice(d.predicted_price);
+    document.getElementById("p-predicted").className = "price-value " + (isUp?"up":"dn");
+    document.getElementById("p-range").textContent = `Range: $${fmtPrice(d.lower_bound)} – $${fmtPrice(d.upper_bound)}`;
+    document.getElementById("p-trend").innerHTML = `<span class="${isUp?'up':'dn'}">${isUp?"▲":"▼"} ${Math.abs(d.trend_pct).toFixed(2)}%</span>`;
+    document.getElementById("p-conf").textContent = `Confidence: ${d.confidence}%`;
+
+    // Add prediction point to chart
+    if (priceChart) {
+      priceChart.data.labels.push("Tomorrow ▶");
+      priceChart.data.datasets.push({
+        label:"LSTM Prediction", data:[...Array(priceChart.data.labels.length-1).fill(null), d.predicted_price],
+        borderColor:"#ff6b35", borderWidth:2, borderDash:[6,4],
+        pointBackgroundColor:"#ff6b35", pointRadius:10, pointStyle:"star", tension:0.4
+      });
+      priceChart.update();
+    }
+
+    // Show AI analysis — calls /api/analyze on backend (Groq key stays server-side)
+    const box = document.getElementById("ai-predict-box");
+    const txt = document.getElementById("ai-predict-text");
+    box.style.display = "block";
+    txt.className = "ai-response loading typing";
+    txt.textContent = "Generating AI analysis via Groq LLaMA 3...";
+
+    try {
+      const aiR = await fetch(`${API}/analyze`, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          prompt: `You are a crypto market analyst. Summarize this LSTM model prediction for ${d.symbol}:
+Current Price: $${fmtPrice(d.current_price)}
+Predicted Tomorrow: $${fmtPrice(d.predicted_price)}
+Trend: ${d.trend} (${d.trend_pct}%)
+Model Confidence: ${d.confidence}%
+95% Confidence Interval: $${fmtPrice(d.lower_bound)} – $${fmtPrice(d.upper_bound)}
+
+Write a professional 3-paragraph analysis: (1) what the LSTM predicts and key signals, (2) main risks that could invalidate this prediction, (3) practical trading implications. Be specific and concise. Under 180 words.`
+        })
+      });
+      const aiD = await aiR.json();
+      txt.className = "ai-response";
+      txt.textContent = aiD.text || aiD.error || "Analysis unavailable";
+    } catch(aiErr) {
+      txt.className = "ai-response";
+      txt.textContent = "⚠️ AI analysis unavailable. Make sure GROQ_API_KEY is set in Render environment variables.";
+    }
+
+  } catch(e) {
+    err.style.display = "block";
+    err.textContent = "⚠️ " + e.message + " — Make sure the Flask server is running (python app.py)";
+  }
+
+  btn.disabled = false; btn.textContent = "🔮 Run LSTM Prediction";
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  TRADING SIGNAL
+// ═══════════════════════════════════════════════════════════════════════════════
+function resetSignal() {
+  document.getElementById("signal-display").innerHTML = `
+    <div class="signal-glow" id="signal-glow"></div>
+    <span class="signal-icon">🤖</span>
+    <div class="signal-word wait">AWAITING DATA</div>
+    <div class="signal-meta" style="margin-top:8px;"><span style="color:var(--muted);font-size:12px;font-family:'Space Mono',monospace">Click button to generate ML signal</span></div>
+  `;
+  ["s-rsi","s-macd","s-bb","s-stoch","s-vol"].forEach(id => document.getElementById(id).textContent="—");
+}
+
+async function runSignal() {
+  const btn = document.getElementById("signal-btn");
+  const err = document.getElementById("signal-error");
+  err.style.display = "none";
+  btn.disabled = true; btn.textContent = "⏳ Analyzing...";
+
+  try {
+    const r = await fetch(`${API}/signal`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({symbol: selectedSigCoin})
+    });
+    if (!r.ok) throw new Error("Backend error: " + r.status);
+    const d = await r.json();
+
+    // Update indicator tiles
+    const ind = d.indicators;
+    const rsi = ind.rsi;
+    document.getElementById("s-rsi").textContent = rsi.toFixed(1);
+    document.getElementById("s-rsi").style.color = rsi<35?"var(--green)":rsi>65?"var(--red)":"var(--accent)";
+    document.getElementById("s-rsi-lbl").textContent = rsi<35?"Oversold":rsi>65?"Overbought":"Neutral";
+
+    document.getElementById("s-macd").textContent = (ind.macd_hist>0?"+":"")+ind.macd_hist.toFixed(2);
+    document.getElementById("s-macd").style.color = ind.macd_hist>0?"var(--green)":"var(--red)";
+    document.getElementById("s-macd-lbl").textContent = ind.macd_hist>0?"Bullish momentum":"Bearish pressure";
+
+    document.getElementById("s-bb").textContent = ind.bb_pct.toFixed(1)+"%";
+    document.getElementById("s-bb-lbl").textContent = ind.bb_pct<25?"Near lower band":ind.bb_pct>75?"Near upper band":"Mid range";
+
+    document.getElementById("s-stoch").textContent = ind.stoch_k.toFixed(1);
+    document.getElementById("s-stoch-lbl").textContent = ind.stoch_k<25?"Oversold":ind.stoch_k>75?"Overbought":"Neutral";
+
+    document.getElementById("s-vol").textContent = ind.vol_ratio.toFixed(2)+"x";
+
+    // Big signal display
+    const icons = {BUY:"🚀",SELL:"🔴",HOLD:"⏸️"};
+    const sDisp = document.getElementById("signal-display");
+    sDisp.innerHTML = `
+      <div class="signal-glow ${d.signal.toLowerCase()}" id="signal-glow" style="opacity:1"></div>
+      <span class="signal-icon">${icons[d.signal]||"🤖"}</span>
+      <div class="signal-word ${d.signal.toLowerCase()}">${d.signal}</div>
+      <div class="signal-meta">
+        <div class="signal-meta-item"><div class="sm-label">CONFIDENCE</div><div class="sm-value">${d.confidence}%</div></div>
+        <div class="signal-meta-item"><div class="sm-label">ENTRY</div><div class="sm-value">$${fmtPrice(d.entry)}</div></div>
+        <div class="signal-meta-item"><div class="sm-label">STOP LOSS</div><div class="sm-value" style="color:var(--red)">$${fmtPrice(d.stop_loss)}</div></div>
+        <div class="signal-meta-item"><div class="sm-label">TP1</div><div class="sm-value" style="color:var(--green)">$${fmtPrice(d.take_profit[0])}</div></div>
+        <div class="signal-meta-item"><div class="sm-label">TP2</div><div class="sm-value" style="color:var(--green)">$${fmtPrice(d.take_profit[1])}</div></div>
+      </div>
+    `;
+
+    // Detail indicator cards
+    const grid = document.getElementById("ind-detail-grid");
+    grid.innerHTML = [
+      {n:"EMA 9 / 21", v:`$${fmtPrice(ind.ema_9)} / $${fmtPrice(ind.ema_21)}`, pct:ind.ema_9>ind.ema_21?75:25},
+      {n:"EMA 50", v:`$${fmtPrice(ind.ema_50)}`, pct:50},
+      {n:"BB Upper / Lower", v:`$${fmtPrice(ind.bb_upper)} / $${fmtPrice(ind.bb_lower)}`, pct:ind.bb_pct},
+      {n:"ATR (14)", v:`$${fmtPrice(ind.atr)}`, pct:50},
+    ].map(i=>`
+      <div class="ind-card">
+        <div><div class="ic-name">${i.n}</div><div class="ic-bar"><div class="ic-bar-fill" style="width:${i.pct}%"></div></div></div>
+        <div class="ic-val">${i.v}</div>
+      </div>`).join("");
+
+    // AI reasoning
+    const box = document.getElementById("ai-signal-box");
+    const txt = document.getElementById("ai-signal-text");
+    box.style.display = "block";
+    txt.className = "ai-response";
+    txt.textContent = "📊 Reasoning: " + d.reasoning;
+
+  } catch(e) {
+    err.style.display = "block";
+    err.textContent = "⚠️ " + e.message + " — Make sure the Flask server is running";
+  }
+
+  btn.disabled=false; btn.textContent="⚡ Generate ML Signal";
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  NEWS
+// ═══════════════════════════════════════════════════════════════════════════════
+async function loadNews(symbol) {
+  document.querySelectorAll(".quick-chips .chip").forEach(c=>c.style.borderColor="");
+  const feed = document.getElementById("news-feed");
+  feed.innerHTML = `<div style="color:var(--muted);font-size:12px;font-family:'Space Mono',monospace;padding:16px 0">Loading news for ${symbol}...</div>`;
+
+  try {
+    const r = await fetch(`${API}/news/${symbol}`);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+
+    if (!d.articles || d.articles.length === 0) throw new Error("No articles");
+
+    feed.innerHTML = d.articles.map((a,i) => `
+      <div class="news-article" onclick="setHeadline('${a.title.replace(/'/g,"\\'")}')">
+        <div>
+          <div class="na-title">${a.title}</div>
+          <div class="na-meta">${new Date(a.published_at).toLocaleDateString("en-US",{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}</div>
+        </div>
+        <div class="na-src">${a.source}</div>
+      </div>
+    `).join("");
+  } catch(e) {
+    feed.innerHTML = `<div class="error-msg">Could not load news. Make sure backend is running with a valid NEWSAPI_KEY.</div>`;
+  }
+}
+
+function setHeadline(text) {
+  document.getElementById("news-input").value = text;
+  document.querySelectorAll(".news-article").forEach(a => {
+    a.classList.toggle("selected", a.querySelector(".na-title")?.textContent===text);
+  });
+}
+
+async function runNewsImpact() {
+  const headline = document.getElementById("news-input").value.trim();
+  if (!headline) { alert("Please enter a headline first"); return; }
+
+  const btn = document.getElementById("news-btn");
+  const err = document.getElementById("news-error");
+  err.style.display = "none";
+  btn.disabled = true; btn.textContent = "⏳ Analyzing...";
+
+  document.getElementById("impact-section").style.display = "block";
+  document.getElementById("imp-sent").textContent = "...";
+  document.getElementById("imp-conf").textContent = "...";
+  document.getElementById("imp-pct").textContent = "...";
+
+  try {
+    const r = await fetch(`${API}/news/impact`, {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({headline, symbol:"BTC"})
+    });
+    if (!r.ok) throw new Error("Backend error: " + r.status);
+    const d = await r.json();
+
+    const isBull = d.sentiment==="BULLISH";
+    const isBear = d.sentiment==="BEARISH";
+    document.getElementById("imp-sent").textContent = d.sentiment;
+    document.getElementById("imp-sent").className = "price-value " + (isBull?"up":isBear?"dn":"");
+    document.getElementById("imp-conf").textContent = d.confidence+"%";
+    document.getElementById("imp-pct").textContent = (d.impact_pct>=0?"+":"")+d.impact_pct.toFixed(1)+"%";
+    document.getElementById("imp-pct").className = "price-value " + (d.impact_pct>=0?"up":"dn");
+
+    const fill = document.getElementById("meter-fill");
+    const pct = isBull ? 60+Math.min(35, d.confidence*0.35) : isBear ? Math.max(5, 40-d.confidence*0.35) : 45+Math.random()*10;
+    fill.className = "meter-fill " + (isBull?"bull":isBear?"bear":"neut");
+    setTimeout(()=>fill.style.width=pct+"%",100);
+
+    const box = document.getElementById("ai-news-box");
+    const txt = document.getElementById("ai-news-text");
+    box.style.display="block";
+    txt.className="ai-response";
+    txt.innerHTML = `<strong>Sentiment:</strong> ${d.sentiment} (${d.magnitude} magnitude)\n<strong>Affected Coins:</strong> ${d.affected_coins.join(", ")}\n\n${d.reasoning}`;
+
+  } catch(e) {
+    err.style.display="block";
+    err.textContent="⚠️ "+e.message;
+  }
+
+  btn.disabled=false; btn.textContent="📰 Analyze News Impact";
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════════════════════════
+function fmtPrice(n) {
+  if (!n && n!==0) return "—";
+  if (n < 0.01) return n.toFixed(6);
+  if (n < 1) return n.toFixed(4);
+  if (n < 100) return n.toFixed(2);
+  return n.toLocaleString("en-US", {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+function fmtLarge(n) {
+  if (!n) return "—";
+  if (n >= 1e9) return (n/1e9).toFixed(1)+"B";
+  if (n >= 1e6) return (n/1e6).toFixed(1)+"M";
+  return n.toLocaleString();
+}
+
+// Start
+init();
+</script>
+</body>
+</html>
