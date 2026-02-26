@@ -324,6 +324,56 @@ def trading_signal():
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
+#  AI ANALYSIS — Groq LLaMA 3 called from backend (key never exposed to browser)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+GROQ_MODEL   = "llama-3.3-70b-versatile"
+
+@app.route("/api/analyze", methods=["POST"])
+def analyze():
+    """
+    Generic Groq analysis endpoint.
+    Frontend sends a prompt → backend calls Groq with env key → returns text.
+    The GROQ_API_KEY never leaves the server — never in browser, never in HTML.
+
+    Expects JSON: { "prompt": "..." }
+    Returns:      { "text": "..." }
+    """
+    body   = request.get_json()
+    prompt = body.get("prompt", "").strip()
+
+    if not prompt:
+        return jsonify({"error": "No prompt provided"}), 400
+
+    if not GROQ_KEY or GROQ_KEY == "YOUR_GROQ_API_KEY_HERE":
+        return jsonify({"error": "GROQ_API_KEY not configured on server"}), 503
+
+    try:
+        resp = requests.post(
+            GROQ_API_URL,
+            headers={
+                "Authorization": f"Bearer {GROQ_KEY}",
+                "Content-Type":  "application/json",
+            },
+            json={
+                "model":       GROQ_MODEL,
+                "messages":    [{"role": "user", "content": prompt}],
+                "max_tokens":  600,
+                "temperature": 0.5,
+            },
+            timeout=20,
+        )
+        resp.raise_for_status()
+        text = resp.json()["choices"][0]["message"]["content"]
+        return jsonify({"text": text, "model": GROQ_MODEL})
+
+    except requests.RequestException as e:
+        logger.error(f"Groq API error: {e}")
+        return jsonify({"error": "Groq API call failed", "detail": str(e)}), 502
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
 #  NEWS ENDPOINTS
 # ═══════════════════════════════════════════════════════════════════════════════
 
